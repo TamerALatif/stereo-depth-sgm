@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Environments
+.venv/
+venv/
+env/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated outputs (keep final report figures in report/ instead)
+outputs/
+*.log
+
+# Course handout (kept local, not published)
+Stereo_Matching_Assignment2_Overleaf_Source_v2.pdf
