@@ -39,7 +39,35 @@ class Solution:
         ssdd_tensor = np.zeros((num_of_rows,
                                 num_of_cols,
                                 len(disparity_values)))
-        """INSERT YOUR CODE HERE"""
+        # Treat single-channel input as an HxWx1 image.
+        if left_image.ndim == 2:
+            left_image = left_image[..., np.newaxis]
+            right_image = right_image[..., np.newaxis]
+
+        # Zero-pad both images so every win_size x win_size window is defined.
+        # The right image gets dsp_range extra columns on each side, so that a
+        # shift by any disparity d stays inside the padded array. Pixels that
+        # fall outside the original image are zeros, as the assignment states.
+        pad = win_size // 2
+        left_pad = np.pad(left_image,
+                          ((pad, pad), (pad, pad), (0, 0)))
+        right_pad = np.pad(right_image,
+                           ((pad, pad), (pad + dsp_range, pad + dsp_range),
+                            (0, 0)))
+        padded_width = num_of_cols + 2 * pad
+        window = np.ones((win_size, win_size))
+
+        for label, disparity in enumerate(disparity_values):
+            # Left pixel at column x is matched to right pixel at column
+            # x + disparity (same convention as forward_map in main.py).
+            start = dsp_range + disparity
+            right_shifted = right_pad[:, start:start + padded_width, :]
+            squared_diff = ((left_pad - right_shifted) ** 2).sum(axis=2)
+            # Sum the squared differences over each window ('valid' keeps
+            # exactly one output per original pixel: HxW).
+            ssdd_tensor[:, :, label] = convolve2d(squared_diff, window,
+                                                  mode='valid')
+
         ssdd_tensor -= ssdd_tensor.min()
         if ssdd_tensor.max() > 0:
             ssdd_tensor /= ssdd_tensor.max()
