@@ -113,7 +113,30 @@ class Solution:
         """
         num_labels, num_of_cols = c_slice.shape[0], c_slice.shape[1]
         l_slice = np.zeros((num_labels, num_of_cols))
-        """INSERT YOUR CODE HERE"""
+        # Works for a slice of any length >= 1 (diagonal slices in SGM can be
+        # as short as a single pixel) and for any number of labels.
+        if num_of_cols == 0:
+            return l_slice
+        l_slice[:, 0] = c_slice[:, 0]
+        inf_1 = np.full(1, np.inf)
+        inf_2 = np.full(2, np.inf)
+        for col in range(1, num_of_cols):
+            prev = l_slice[:, col - 1]
+            # (a) same disparity: L(d, col-1)
+            same = prev
+            # (b) disparity +-1, plus P1. Out-of-range neighbours are +inf.
+            padded = np.concatenate((inf_1, prev, inf_1))
+            plus_minus_one = p1 + np.minimum(padded[:-2], padded[2:])
+            # (c) disparity change of at least 2, plus P2:
+            #     min over k <= d-2 and k >= d+2, from running minima.
+            prefix_min = np.minimum.accumulate(prev)
+            suffix_min = np.minimum.accumulate(prev[::-1])[::-1]
+            below = np.concatenate((inf_2, prefix_min))[:num_labels]
+            above = np.concatenate((suffix_min, inf_2))[2:]
+            far = p2 + np.minimum(below, above)
+            m = np.minimum(np.minimum(same, plus_minus_one), far)
+            # Subtract the previous column's minimum so scores stay bounded.
+            l_slice[:, col] = c_slice[:, col] + m - prev.min()
         return l_slice
 
     def dp_labeling(self,
@@ -138,7 +161,10 @@ class Solution:
             Dynamic Programming depth estimation matrix of shape HxW.
         """
         l = np.zeros_like(ssdd_tensor)
-        """INSERT YOUR CODE HERE"""
+        for row in range(ssdd_tensor.shape[0]):
+            # A row of the tensor is W x nLabels; the slice API is nLabels x W.
+            l_slice = self.dp_grade_slice(ssdd_tensor[row].T, p1, p2)
+            l[row] = l_slice.T
         return self.naive_labeling(l)
 
     def dp_labeling_per_direction(self,
