@@ -5,8 +5,8 @@ from scipy.signal import convolve2d
 ##########################################################
 # Don't forget to fill in your IDs!!!
 # students' IDs:
-ID1 = '123456789'
-ID2 = '987654321'
+ID1 = '212609440'
+ID2 = '211798715'
 ##########################################################
 
 
@@ -166,6 +166,48 @@ class Solution:
             l_slice = self.dp_grade_slice(ssdd_tensor[row].T, p1, p2)
             l[row] = l_slice.T
         return self.naive_labeling(l)
+    
+    @staticmethod
+    def _extract_slices(ssdd_tensor: np.ndarray, direction: int):
+        """Extract ordered cost slices for one of four basic directions."""
+        height, width, _ = ssdd_tensor.shape
+
+        if direction == 1:
+            starts = [(r, 0) for r in range(height)]
+            dr, dc = 0, 1
+
+        elif direction == 2:
+            starts = [(0, c) for c in range(width)]
+            starts += [(r, 0) for r in range(1, height)]
+            dr, dc = 1, 1
+
+        elif direction == 3:
+            starts = [(0, c) for c in range(width)]
+            dr, dc = 1, 0
+
+        elif direction == 4:
+            starts = [(0, c) for c in range(width)]
+            starts += [(r, width - 1) for r in range(1, height)]
+            dr, dc = 1, -1
+
+        else:
+            raise ValueError("Direction must be between 1 and 4")
+
+        for r, c in starts:
+            rows, cols = [], []
+
+            while 0 <= r < height and 0 <= c < width:
+                rows.append(r)
+                cols.append(c)
+                r += dr
+                c += dc
+
+            rows = np.array(rows, dtype=int)
+            cols = np.array(cols, dtype=int)
+
+            c_slice = ssdd_tensor[rows, cols, :].T
+
+            yield rows, cols, c_slice
 
     def dp_labeling_per_direction(self,
                                   ssdd_tensor: np.ndarray,
@@ -198,7 +240,34 @@ class Solution:
         num_of_directions = 8
         l = np.zeros_like(ssdd_tensor)
         direction_to_slice = {}
-        """INSERT YOUR CODE HERE"""
+        height, width, _ = ssdd_tensor.shape
+        half = num_of_directions // 2
+
+        direction_to_slice = {
+            k: np.zeros((height, width), dtype=int)
+            for k in range(1, num_of_directions + 1)
+        }
+
+        for direction in range(1, half + 1):
+            for rows, cols, c_slice in self._extract_slices(
+                    ssdd_tensor, direction):
+
+                # Forward direction
+                forward = self.dp_grade_slice(c_slice, p1, p2)
+
+                direction_to_slice[direction][rows, cols] = (
+                    np.argmin(forward, axis=0)
+                )
+
+                # Opposite direction
+                backward = self.dp_grade_slice(
+                    c_slice[:, ::-1], p1, p2
+                )
+
+                direction_to_slice[direction + half][rows, cols] = (
+                    np.argmin(backward[:, ::-1], axis=0)
+                )
+
         return direction_to_slice
 
     def sgm_labeling(self, ssdd_tensor: np.ndarray, p1: float, p2: float):
@@ -225,5 +294,22 @@ class Solution:
         """
         num_of_directions = 8
         l = np.zeros_like(ssdd_tensor)
-        """INSERT YOUR CODE HERE"""
+        for direction in range(1, 5):
+            for rows, cols, c_slice in self._extract_slices(
+                    ssdd_tensor, direction):
+
+                # Forward direction
+                forward = self.dp_grade_slice(c_slice, p1, p2)
+                l[rows, cols, :] += forward.T
+
+                # Opposite direction
+                backward = self.dp_grade_slice(
+                    c_slice[:, ::-1], p1, p2
+                )
+
+                l[rows, cols, :] += backward[:, ::-1].T
+
+        # Average the costs from all eight directions
+        l /= 8.0
+
         return self.naive_labeling(l)

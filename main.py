@@ -158,7 +158,7 @@ def main():
     COST1 = 0.5           # YOU MAY CHANGE THIS
     COST2 = 3.0           # YOU MAY CHANGE THIS
     WIN_SIZE = 3          # YOU MAY CHANGE THIS
-    DISPARITY_RANGE = 20  # YOU MAY CHANGE THIS
+    DISPARITY_RANGE = 64  # YOU MAY CHANGE THIS
 
     if not (os.path.isfile('my_image_left.png') and
             os.path.isfile('my_image_right.png')):
